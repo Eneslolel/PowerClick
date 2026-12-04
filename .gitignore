@@ -1,0 +1,25 @@
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Signaturschlüssel – niemals veröffentlichen!
+android/keystore.properties
+android/keystore/
+*.jks
+*.keystore
+
+# .NET
+pc/bin/
+pc/obj/
+
+# Fertige Programme gehören in GitHub-Releases, nicht ins Repository
+dist/
+
+# Lokale Werkzeuge
+.vs/
+.vscode/

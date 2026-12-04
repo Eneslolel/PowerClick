@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PowerClick</AssemblyName>
+    <RootNamespace>PowerClick</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>PowerClick</Product>
+    <Description>PowerClick – Handy als Präsentations-Fernbedienung (PC-Empfänger)</Description>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Läuft auch, wenn nur eine neuere .NET-Version (z. B. 10) installiert ist. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="PowerClick.app.ico" />
+  </ItemGroup>
+
+</Project>

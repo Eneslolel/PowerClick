@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Verbinden -->
+    <string name="connect_subtitle">Dein Handy als Präsentations-Fernbedienung</string>
+    <string name="section_found">PCs im Netzwerk</string>
+    <string name="section_last">Zuletzt verwendet</string>
+    <string name="search_again">Erneut suchen</string>
+    <string name="empty_title">Noch kein PC gefunden</string>
+    <string name="empty_step1">Starte PowerClick auf deinem PC.</string>
+    <string name="empty_step2">Handy und PC ins selbe WLAN bringen (oder den PC mit dem Hotspot des Handys verbinden).</string>
+    <string name="empty_step3">Wenn Windows fragt: PowerClick in der Firewall zulassen.</string>
+    <string name="manual_connect">IP-Adresse manuell eingeben</string>
+    <string name="manual_title">Manuell verbinden</string>
+    <string name="manual_hint">Die IP-Adresse steht im PowerClick-Fenster auf deinem PC.</string>
+    <string name="manual_label">IP-Adresse</string>
+    <string name="connect">Verbinden</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="connecting_to">Verbinde mit %1$s …</string>
+    <string name="pin_title">PIN eingeben</string>
+    <string name="pin_hint">Gib die 6-stellige PIN ein, die im PowerClick-Fenster auf %1$s angezeigt wird. Das ist nur einmal nötig.</string>
+    <string name="pin_unpaired">%1$s wurde zurückgesetzt. Bitte die neue PIN eingeben.</string>
+    <string name="pin_wrong">Falsche PIN – bitte erneut versuchen.</string>
+    <string name="pin_label">PIN</string>
+    <string name="msg_connect_failed">%1$s ist nicht erreichbar. Läuft PowerClick auf dem PC und sind beide Geräte im selben Netzwerk?</string>
+    <string name="msg_blocked">Zu viele falsche PINs. Koppeln ist für ein paar Minuten gesperrt.</string>
+    <string name="msg_identity_changed">Sicherheitswarnung: %1$s meldet sich mit einem anderen Schlüssel als beim Koppeln. Wurde PowerClick dort neu installiert oder ist es ein anderer PC, einfach neu koppeln. Sonst gibt sich womöglich jemand als dein PC aus.</string>
+    <string name="msg_outdated">PowerClick auf %1$s ist veraltet. Bitte dort die aktuelle Version installieren.</string>
+    <string name="action_repair">Neu koppeln</string>
+    <string name="msg_invalid_address">Bitte eine gültige IP-Adresse eingeben.</string>
+
+    <!-- Fernbedienung -->
+    <string name="connected_to">Verbunden · %1$s</string>
+    <string name="reconnecting">Verbindung unterbrochen – verbinde neu …</string>
+    <string name="next">Weiter</string>
+    <string name="previous">Zurück</string>
+    <string name="start">Start</string>
+    <string name="start_here">Ab hier</string>
+    <string name="black">Schwarz</string>
+    <string name="white">Weiß</string>
+    <string name="end_show">Beenden</string>
+    <string name="slide">Folie</string>
+    <string name="slide_value">%1$d / %2$d</string>
+    <string name="slide_end">Ende</string>
+    <string name="slide_not_running">Nicht gestartet</string>
+    <plurals name="slide_count">
+        <item quantity="one">%1$d Folie</item>
+        <item quantity="other">%1$d Folien</item>
+    </plurals>
+    <string name="timer">Zeit</string>
+    <string name="timer_hint_start">Zum Starten tippen</string>
+    <string name="timer_hint_running">Tippen: Pause · Halten: Reset</string>
+    <string name="timer_hint_paused">Zum Fortsetzen tippen</string>
+    <string name="notes">Notizen</string>
+    <string name="disconnect">Trennen</string>
+    <string name="disconnect_title">Verbindung trennen?</string>
+    <string name="disconnect_text">Die Fernbedienung steuert %1$s dann nicht mehr.</string>
+
+    <!-- Einstellungen -->
+    <string name="settings">Einstellungen</string>
+    <string name="setting_volume">Lautstärketasten als Clicker</string>
+    <string name="setting_volume_desc">Leiser = weiter, lauter = zurück</string>
+    <string name="setting_volume_desc_swapped">Lauter = weiter, leiser = zurück</string>
+    <string name="setting_swap">Lautstärketasten tauschen</string>
+    <string name="setting_haptics">Vibration beim Klicken</string>
+    <string name="setting_screen">Bildschirm anlassen, solange verbunden</string>
+    <string name="setting_notes">Sprechernotizen anzeigen</string>
+    <string name="settings_footer">Foliennummer und Notizen gibt es, wenn auf dem PC PowerPoint läuft und dort „PowerPoint direkt steuern“ aktiviert ist.</string>
+    <string name="done">Fertig</string>
+</resources>

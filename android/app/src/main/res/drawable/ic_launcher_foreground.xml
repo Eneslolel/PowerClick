@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Weiter"-Symbol (Dreieck + Balken) mittig in der 66dp-Sicherheitszone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF1B1F2A"
+        android:pathData="M37,37 L37,71 L61.5,54 Z" />
+    <path
+        android:fillColor="#FF1B1F2A"
+        android:pathData="M63.5,37 L71,37 L71,71 L63.5,71 Z" />
+</vector>
