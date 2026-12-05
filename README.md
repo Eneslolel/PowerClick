@@ -23,6 +23,9 @@ Beide Dateien gibt es unter **Releases** auf der GitHub-Seite des Projekts (oder
 
 Die PIN brauchst du nur beim ersten Mal. Danach sind Handy und PC gekoppelt, und die App verbindet sich beim Start von selbst.
 
+Tipp: Im PC-Fenster **„Mit Windows starten“** anhaken – dann läuft PowerClick nach jedem Neustart unsichtbar im
+Infobereich, und du musst nicht daran denken.
+
 ## Bedienung
 
 - **Weiter / Zurück**: die großen Tasten
@@ -83,13 +86,17 @@ Sicherheitsprobleme bitte nicht als öffentliches Issue melden, sondern über �
 ## Wenn's nicht klappt
 
 - **PC wird nicht gefunden**
-  - Läuft `PowerClick.exe`? Das Symbol muss im Infobereich der Taskleiste sein.
+  - Läuft `PowerClick.exe`? Das Symbol muss im Infobereich der Taskleiste sein. Nach einem Neustart des PCs muss
+    PowerClick wieder gestartet werden – außer „Mit Windows starten“ ist angehakt.
+  - Gelber Hinweis **„VPN aktiv“** im PC-Fenster? VPNs (z. B. NordVPN) blockieren oft Verbindungen aus dem eigenen
+    WLAN. VPN trennen oder dort den Zugriff aufs lokale Netzwerk erlauben.
+  - Im **Verlauf** des PC-Fensters steht beim Verbindungsversuch nichts? Dann kommt das Handy gar nicht bis zum PC
+    (WLAN, VPN, Firewall). Steht dort „Verbindungsversuch … abgebrochen“, erreicht es den PC, die Verbindung scheitert
+    aber danach.
   - Roter Hinweis im PC-Fenster? → **Jetzt freigeben**. Das entfernt auch Blockier-Regeln, die entstehen, wenn man bei der
     ersten Firewall-Abfrage „Abbrechen“ drückt.
   - Gäste-WLANs (Hotel, Konferenz, Uni) blockieren oft Verbindungen zwischen Geräten. Dann den **Hotspot des Handys**
     einschalten und den PC damit verbinden.
-  - Ein aktives VPN (z. B. NordVPN) kann Verbindungen aus dem eigenen WLAN blockieren. Dort „Unsichtbarkeit im LAN“
-    ausschalten bzw. lokale Netzwerkzugriffe erlauben.
   - Notfalls **„IP-Adresse manuell eingeben“** und die IP aus dem PC-Fenster eintippen.
 - **Sicherheitswarnung „anderer Schlüssel“**: Wurde PowerClick auf dem PC neu installiert, Windows neu aufgesetzt
   oder ist es ein anderer PC mit derselben Adresse, einfach **Neu koppeln**. Sonst lieber nicht verbinden.
@@ -102,6 +109,7 @@ Sicherheitsprobleme bitte nicht als öffentliches Issue melden, sondern über �
   `pc/ClickerServer.cs`.
 - Der Schlüssel des PCs liegt nicht exportierbar im Windows-Schlüsselspeicher des Benutzers („PowerClick Receiver Key“).
 - Einstellungen und gekoppelte Handys des PCs: `%APPDATA%\PowerClick\settings.json`
+- Unerwartete Fehler protokolliert PowerClick in `%APPDATA%\PowerClick\error.log`, statt sich zu beenden.
 
 ### Selbst bauen
 

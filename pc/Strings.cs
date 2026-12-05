@@ -26,6 +26,18 @@ internal static class Strings
         "Slide number and notes are then sent to the phone. Otherwise key presses are sent (Page Down/Up, F5, Esc, B, W).");
     public static string HideOnConnect => T("Nach dem Verbinden in den Infobereich minimieren", "Minimize to tray after connecting");
     public static string FirewallLink => T("Keine Verbindung? Firewall-Freigabe einrichten", "Can't connect? Allow through firewall");
+    public static string Autostart => T("Mit Windows starten (unsichtbar im Infobereich)", "Start with Windows (hidden in the tray)");
+    public static string VpnBannerTitle(string adapter) => T($"VPN aktiv ({adapter})", $"VPN active ({adapter})");
+    public static string VpnBannerText => T(
+        "Ein VPN blockiert oft Verbindungen aus dem eigenen WLAN. Zum Präsentieren das VPN trennen oder dort den Zugriff aufs lokale Netzwerk erlauben.",
+        "A VPN often blocks connections from your own Wi-Fi. Disconnect it while presenting, or allow local network access in the VPN.");
+    public static string LogVpnActive(string adapter) => T(
+        $"VPN aktiv ({adapter}) – das Handy kommt evtl. nicht durch",
+        $"VPN active ({adapter}) – your phone may not get through");
+    public static string LogVpnGone => T("VPN getrennt", "VPN disconnected");
+    public static string LogAttemptFailed(string ip) => T(
+        $"Verbindungsversuch von {ip} abgebrochen",
+        $"Connection attempt from {ip} aborted");
     public static string FirewallDone => T(
         "Erledigt – die Windows-Firewall lässt das Handy jetzt durch.",
         "Done – Windows Firewall now lets your phone connect.");

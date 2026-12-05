@@ -23,7 +23,7 @@
     <string name="pin_unpaired">%1$s was reset. Please enter the new PIN.</string>
     <string name="pin_wrong">Wrong PIN – please try again.</string>
     <string name="pin_label">PIN</string>
-    <string name="msg_connect_failed">Could not reach %1$s. Is PowerClick running on the PC, and are both devices on the same network?</string>
+    <string name="msg_connect_failed">Could not reach %1$s. Is PowerClick running on the PC (e.g. after a restart)? Are both devices on the same Wi-Fi? Is a VPN active on the PC? That often blocks the connection.</string>
     <string name="msg_blocked">Too many wrong PINs. Pairing is paused for a few minutes.</string>
     <string name="msg_identity_changed">Security warning: %1$s identified itself with a different key than when you paired. If PowerClick was reinstalled there or it is a different PC, just pair again. Otherwise someone may be pretending to be your PC.</string>
     <string name="msg_outdated">PowerClick on %1$s is outdated. Please install the current version there.</string>

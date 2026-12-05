@@ -45,6 +45,7 @@ internal sealed class ClickerServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly ConcurrentDictionary<Guid, Session> _sessions = new();
     private readonly ConcurrentDictionary<IPAddress, int> _pendingPerAddress = new();
+    private readonly ConcurrentDictionary<IPAddress, DateTime> _attemptLogged = new();
     private TcpListener? _listener;
     private UdpClient? _udp;
     private int _openConnections;
@@ -110,32 +111,64 @@ internal sealed class ClickerServer : IDisposable
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
             catch (SocketException) { continue; }
-
-            IPAddress remote = ((IPEndPoint)client.Client.RemoteEndPoint!).Address.MapToIPv4();
-            if (!NetSafety.IsLocalNetwork(remote))
+            catch (Exception ex)
             {
-                client.Dispose();
-                continue;
-            }
-            if (Interlocked.Increment(ref _openConnections) > MaxOpenConnections)
-            {
-                Interlocked.Decrement(ref _openConnections);
-                client.Dispose();
-                continue;
-            }
-            if (!TryReservePending(remote))
-            {
-                Interlocked.Decrement(ref _openConnections);
-                client.Dispose();
+                // Unerwartet (z. B. während Netzwerkadapter umgebaut werden): protokollieren und
+                // weitermachen – die Annahmeschleife darf nie stillschweigend enden.
+                ErrorLog.Write("accept", ex);
+                try { await Task.Delay(500, ct); } catch (OperationCanceledException) { break; }
                 continue;
             }
 
-            _ = Task.Run(async () =>
+            try
             {
-                try { await HandleClientAsync(client, remote, ct); }
-                finally { Interlocked.Decrement(ref _openConnections); }
-            });
+                IPAddress remote = ((IPEndPoint)client.Client.RemoteEndPoint!).Address.MapToIPv4();
+                if (!NetSafety.IsLocalNetwork(remote))
+                {
+                    client.Dispose();
+                    continue;
+                }
+                if (Interlocked.Increment(ref _openConnections) > MaxOpenConnections)
+                {
+                    Interlocked.Decrement(ref _openConnections);
+                    client.Dispose();
+                    continue;
+                }
+                if (!TryReservePending(remote))
+                {
+                    Interlocked.Decrement(ref _openConnections);
+                    client.Dispose();
+                    continue;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    try { await HandleClientAsync(client, remote, ct); }
+                    finally { Interlocked.Decrement(ref _openConnections); }
+                });
+            }
+            catch (Exception ex)
+            {
+                // z. B. Gegenstelle sofort wieder weg, bevor ihre Adresse gelesen werden konnte
+                client.Dispose();
+                if (ex is not SocketException and not ObjectDisposedException) ErrorLog.Write("accept", ex);
+            }
         }
+    }
+
+    /// <summary>
+    /// Abgebrochene Verbindungsversuche (TLS-Fehler, keine Anmeldung) im Verlauf zeigen – höchstens einmal
+    /// pro Minute und Adresse. Hilft bei der Fehlersuche: Steht hier nichts, kommt das Handy gar nicht
+    /// bis zum PC (WLAN, VPN, Firewall).
+    /// </summary>
+    private void NoteFailedAttempt(IPAddress remote)
+    {
+        if (_cts.IsCancellationRequested) return;
+        DateTime now = DateTime.UtcNow;
+        if (_attemptLogged.Count > 256) _attemptLogged.Clear();
+        if (_attemptLogged.TryGetValue(remote, out DateTime last) && now - last < TimeSpan.FromMinutes(1)) return;
+        _attemptLogged[remote] = now;
+        Log?.Invoke(Strings.LogAttemptFailed(remote.ToString()));
     }
 
     /// <summary>Höchstens 3 noch nicht angemeldete Verbindungen pro Adresse (gegen Blockieren aller Plätze).</summary>
@@ -178,7 +211,11 @@ internal sealed class ClickerServer : IDisposable
                 var candidate = new Session(client, ssl, remote);
 
                 string? helloLine = await ReadLineAsync(reader, HandshakeTimeout, ct);
-                if (helloLine == null || !Hello.TryParse(helloLine, out Hello hello)) return;
+                if (helloLine == null || !Hello.TryParse(helloLine, out Hello hello))
+                {
+                    NoteFailedAttempt(remote);
+                    return;
+                }
 
                 if (hello.Version < ProtocolVersion)
                 {
@@ -261,6 +298,12 @@ internal sealed class ClickerServer : IDisposable
                                            or AuthenticationException or InvalidDataException)
             {
                 // Verbindung weg, TLS-Fehler oder Unsinn vom Gegenüber – einfach schließen.
+                if (session == null) NoteFailedAttempt(remote);
+            }
+            catch (Exception ex)
+            {
+                // Unerwartet – Verbindung schließen, Server läuft weiter.
+                ErrorLog.Write("client", ex);
             }
             finally
             {
@@ -343,20 +386,29 @@ internal sealed class ClickerServer : IDisposable
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
             catch (SocketException) { continue; }
-
-            // Nur lokale Anfragen, und nur wenn die Anfrage mindestens so groß ist wie die Antwort –
-            // so lässt sich PowerClick nicht als Verstärker für Angriffe auf Dritte missbrauchen.
-            if (request.Buffer.Length < reply.Length) continue;
-            if (!request.Buffer.AsSpan().StartsWith(prefix)) continue;
-            if (!NetSafety.IsLocalNetwork(request.RemoteEndPoint.Address)) continue;
+            catch (Exception ex)
+            {
+                ErrorLog.Write("discovery", ex);
+                try { await Task.Delay(500, ct); } catch (OperationCanceledException) { break; }
+                continue;
+            }
 
             try
             {
+                // Nur lokale Anfragen, und nur wenn die Anfrage mindestens so groß ist wie die Antwort –
+                // so lässt sich PowerClick nicht als Verstärker für Angriffe auf Dritte missbrauchen.
+                if (request.Buffer.Length < reply.Length) continue;
+                if (!request.Buffer.AsSpan().StartsWith(prefix)) continue;
+                if (!NetSafety.IsLocalNetwork(request.RemoteEndPoint.Address)) continue;
+
                 await udp.SendAsync(reply, request.RemoteEndPoint, ct);
             }
-            catch (Exception ex) when (ex is SocketException or OperationCanceledException or ObjectDisposedException)
+            catch (OperationCanceledException) { break; }
+            catch (ObjectDisposedException) { break; }
+            catch (SocketException) { /* Antwort nicht zustellbar – egal */ }
+            catch (Exception ex)
             {
-                // ignorieren
+                ErrorLog.Write("discovery", ex);
             }
         }
     }

@@ -31,14 +31,38 @@ internal sealed class AppSettings
     public static AppSettings Load()
     {
         AppSettings? settings = null;
-        try
+        if (File.Exists(FilePath))
         {
-            if (File.Exists(FilePath))
-                settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            settings = null;
+            // Kurz gesperrt (z. B. Virenscanner)? Ein paar Mal versuchen, statt alles neu anzulegen.
+            for (int attempt = 0; attempt < 5 && settings == null; attempt++)
+            {
+                try
+                {
+                    settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
+                    break;
+                }
+                catch (IOException)
+                {
+                    Thread.Sleep(200);
+                }
+                catch (Exception ex) when (ex is JsonException or UnauthorizedAccessException)
+                {
+                    break;
+                }
+            }
+
+            if (settings == null)
+            {
+                // Nicht lesbar: beiseitelegen statt überschreiben, damit nichts verloren geht.
+                try
+                {
+                    File.Copy(FilePath, Path.Combine(Folder, $"settings.broken-{DateTime.Now:yyyyMMdd-HHmmss}.json"), overwrite: true);
+                }
+                catch (Exception)
+                {
+                    // dann eben nicht
+                }
+            }
         }
 
         settings ??= new AppSettings();

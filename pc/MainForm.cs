@@ -35,18 +35,28 @@ internal sealed class MainForm : Form
     private readonly Button _firewallFixButton = new();
     private readonly System.Windows.Forms.Timer _firewallTimer = new() { Interval = 10_000 };
 
+    private readonly CheckBox _autostart = new();
+    private readonly TableLayoutPanel _vpnBanner = new();
+    private readonly Label _vpnTitle = new();
+    private readonly bool _dryRun;
+    private readonly bool _startInTray;
+    private bool _servicesStarted;
+
     private int _lastDeviceCount;
     private bool _trayHintShown;
     private bool _firewallCheckRunning;
     private bool _firewallFixRunning;
     private FirewallStatus? _lastFirewallStatus;
+    private string? _lastVpn;
 
-    public MainForm()
+    /// <param name="startInTray">Autostart mit Windows: kein Fenster, nur das Symbol im Infobereich.</param>
+    public MainForm(bool startInTray = false)
     {
         _settings = AppSettings.Load();
 
         // Nur für Tests: POWERCLICK_DRYRUN=1 führt nichts aus, POWERCLICK_BIND=127.0.0.1 lauscht nur lokal.
         bool dryRun = Environment.GetEnvironmentVariable("POWERCLICK_DRYRUN") == "1";
+        _dryRun = dryRun;
         IPAddress bind = IPAddress.TryParse(Environment.GetEnvironmentVariable("POWERCLICK_BIND"), out IPAddress? parsed)
             ? parsed
             : IPAddress.Any;
@@ -83,6 +93,22 @@ internal sealed class MainForm : Form
         {
             if (e.Button == MouseButtons.Left) RestoreFromTray();
         };
+
+        _startInTray = startInTray;
+        if (startInTray) _trayHintShown = true;
+    }
+
+    /// <summary>Beim Autostart das Fenster gar nicht erst zeigen – nur die Dienste starten.</summary>
+    protected override void SetVisibleCore(bool value)
+    {
+        if (value && _startInTray && !_servicesStarted)
+        {
+            if (!IsHandleCreated) CreateHandle();
+            StartServices();
+            base.SetVisibleCore(false);
+            return;
+        }
+        base.SetVisibleCore(value);
     }
 
     private void BuildLayout()
@@ -256,6 +282,38 @@ internal sealed class MainForm : Form
             _pairing.SaveSettings();
         };
 
+        _autostart.Text = Strings.Autostart;
+        _autostart.AutoSize = true;
+        _autostart.Checked = Autostart.IsEnabled;
+        _autostart.Margin = new Padding(0, 2, 0, 2);
+        _autostart.CheckedChanged += (_, _) =>
+        {
+            if (!Autostart.Set(_autostart.Checked)) _autostart.Checked = Autostart.IsEnabled;
+        };
+
+        // Hinweis, wenn ein VPN aktiv ist – das ist der häufigste Grund, warum das Handy nicht durchkommt.
+        _vpnBanner.AutoSize = true;
+        _vpnBanner.ColumnCount = 1;
+        _vpnBanner.Dock = DockStyle.Fill;
+        _vpnBanner.BackColor = Color.FromArgb(0xFF, 0xF3, 0xCD);
+        _vpnBanner.Padding = new Padding(14, 10, 12, 10);
+        _vpnBanner.Margin = new Padding(0, 0, 0, 14);
+        _vpnBanner.Visible = false;
+        _vpnTitle.AutoSize = true;
+        _vpnTitle.ForeColor = Color.FromArgb(0x7A, 0x4D, 0x00);
+        _vpnTitle.Font = new Font(Font, FontStyle.Bold);
+        _vpnTitle.Margin = new Padding(0, 0, 0, 2);
+        var vpnText = new Label
+        {
+            Text = Strings.VpnBannerText,
+            AutoSize = true,
+            MaximumSize = new Size(390, 0),
+            ForeColor = Color.FromArgb(0x5C, 0x3B, 0x00),
+            Margin = new Padding(0),
+        };
+        _vpnBanner.Controls.Add(_vpnTitle, 0, 0);
+        _vpnBanner.Controls.Add(vpnText, 0, 1);
+
         var firewall = new LinkLabel
         {
             Text = Strings.FirewallLink,
@@ -279,7 +337,11 @@ internal sealed class MainForm : Form
         _log.ForeColor = Ink;
         _log.Margin = new Padding(0);
 
-        Control[] rows = [title, subtitle, statusRow, _firewallBanner, pinCard, info, _usePowerPoint, _hideOnConnect, firewall, logCaption, _log];
+        Control[] rows =
+        [
+            title, subtitle, statusRow, _firewallBanner, _vpnBanner, pinCard, info,
+            _usePowerPoint, _hideOnConnect, _autostart, firewall, logCaption, _log,
+        ];
         root.RowCount = rows.Length;
         for (int i = 0; i < rows.Length; i++)
         {
@@ -309,6 +371,13 @@ internal sealed class MainForm : Form
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        StartServices();
+    }
+
+    private void StartServices()
+    {
+        if (_servicesStarted) return;
+        _servicesStarted = true;
         UpdatePairing();
         UpdateAddresses();
         NetworkChange.NetworkAddressChanged += OnNetworkChanged;
@@ -326,17 +395,19 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, message, "PowerClick", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        // Firewall regelmäßig prüfen – z. B. nachdem jemand die Windows-Abfrage beantwortet
-        // oder das WLAN gewechselt hat (anderes Netzwerkprofil).
-        _ = CheckFirewallAsync();
-        _firewallTimer.Tick += async (_, _) => await CheckFirewallAsync();
+        if (!_dryRun) Autostart.RefreshPath();
+
+        // Firewall und VPN regelmäßig prüfen – z. B. nachdem jemand die Windows-Abfrage beantwortet,
+        // das WLAN gewechselt (anderes Netzwerkprofil) oder ein VPN eingeschaltet hat.
+        _ = CheckEnvironmentAsync();
+        _firewallTimer.Tick += async (_, _) => await CheckEnvironmentAsync();
         _firewallTimer.Start();
     }
 
     private void OnNetworkChanged(object? sender, EventArgs e) => RunOnUi(() =>
     {
         UpdateAddresses();
-        _ = CheckFirewallAsync();
+        _ = CheckEnvironmentAsync();
     });
 
     protected override void OnResize(EventArgs e)
@@ -422,25 +493,33 @@ internal sealed class MainForm : Form
     private static List<string> GetLocalAddresses()
     {
         var found = new List<(string Text, bool HasGateway, bool Virtual)>();
-        foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
+        foreach (NetworkInterface nic in NetSafety.SafeInterfaces())
         {
-            if (nic.OperationalStatus != OperationalStatus.Up) continue;
-            if (nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
-
-            IPInterfaceProperties props = nic.GetIPProperties();
-            bool hasGateway = props.GatewayAddresses.Any(g =>
-                g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
-            string description = (nic.Name + " " + nic.Description).ToLowerInvariant();
-            bool isVirtual = description.Contains("virtual") || description.Contains("vethernet") ||
-                             description.Contains("hyper-v") || description.Contains("vmware") ||
-                             description.Contains("wsl") || description.Contains("docker");
-
-            foreach (UnicastIPAddressInformation address in props.UnicastAddresses)
+            // Adapter können mitten in der Abfrage verschwinden (VPN an/aus) – dann überspringen.
+            try
             {
-                if (address.Address.AddressFamily != AddressFamily.InterNetwork) continue;
-                string ip = address.Address.ToString();
-                if (ip.StartsWith("169.254.", StringComparison.Ordinal)) continue;
-                found.Add(($"{ip}  ({nic.Name})", hasGateway, isVirtual));
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                if (nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+
+                IPInterfaceProperties props = nic.GetIPProperties();
+                bool hasGateway = props.GatewayAddresses.Any(g =>
+                    g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+                string description = (nic.Name + " " + nic.Description).ToLowerInvariant();
+                bool isVirtual = description.Contains("virtual") || description.Contains("vethernet") ||
+                                 description.Contains("hyper-v") || description.Contains("vmware") ||
+                                 description.Contains("wsl") || description.Contains("docker");
+
+                foreach (UnicastIPAddressInformation address in props.UnicastAddresses)
+                {
+                    if (address.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                    string ip = address.Address.ToString();
+                    if (ip.StartsWith("169.254.", StringComparison.Ordinal)) continue;
+                    found.Add(($"{ip}  ({nic.Name})", hasGateway, isVirtual));
+                }
+            }
+            catch (Exception)
+            {
+                // nächster Adapter
             }
         }
         return found
@@ -471,21 +550,34 @@ internal sealed class MainForm : Form
         }
     }
 
-    /// <summary>Prüft im Hintergrund, ob die Firewall PowerClick durchlässt, und zeigt ggf. die Warnung.</summary>
-    private async Task CheckFirewallAsync()
+    /// <summary>Prüft im Hintergrund Firewall und VPN und zeigt ggf. die passenden Hinweise.</summary>
+    private async Task CheckEnvironmentAsync()
     {
         if (_firewallCheckRunning || IsDisposed) return;
         _firewallCheckRunning = true;
         try
         {
-            FirewallStatus status = await Task.Run(Firewall.Check);
+            (FirewallStatus status, string? vpn) = await Task.Run(() => (Firewall.Check(), NetSafety.ActiveVpnName()));
             if (IsDisposed) return;
             ShowFirewallStatus(status);
+            ShowVpnStatus(vpn);
         }
         finally
         {
             _firewallCheckRunning = false;
         }
+    }
+
+    private void ShowVpnStatus(string? vpn)
+    {
+        _vpnBanner.Visible = vpn != null;
+        if (vpn != null) _vpnTitle.Text = "⚠  " + Strings.VpnBannerTitle(vpn);
+        if (vpn != _lastVpn)
+        {
+            if (vpn != null) AddLog(Strings.LogVpnActive(vpn));
+            else if (_lastVpn != null) AddLog(Strings.LogVpnGone);
+        }
+        _lastVpn = vpn;
     }
 
     private void ShowFirewallStatus(FirewallStatus status)

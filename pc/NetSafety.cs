@@ -58,9 +58,11 @@ internal static class NetSafety
         {
             if (DateTime.UtcNow - _cacheTime < TimeSpan.FromSeconds(30)) return _localSubnets;
             var list = new List<(IPAddress, IPAddress)>();
-            try
+            foreach (NetworkInterface nic in SafeInterfaces())
             {
-                foreach (NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
+                // Während ein VPN auf- oder abbaut, verschwinden Adapter mitten in der Abfrage –
+                // dann diesen Adapter überspringen statt abzubrechen.
+                try
                 {
                     if (nic.OperationalStatus != OperationalStatus.Up) continue;
                     foreach (UnicastIPAddressInformation info in nic.GetIPProperties().UnicastAddresses)
@@ -72,15 +74,51 @@ internal static class NetSafety
                         }
                     }
                 }
-            }
-            catch (NetworkInformationException)
-            {
-                // dann eben nur die privaten Bereiche
+                catch (Exception)
+                {
+                    // nächster Adapter
+                }
             }
             _localSubnets = list.ToArray();
             _cacheTime = DateTime.UtcNow;
             return _localSubnets;
         }
+    }
+
+    /// <summary>Alle Netzwerkadapter – leer statt Exception, falls Windows gerade umbaut.</summary>
+    public static NetworkInterface[] SafeInterfaces()
+    {
+        try { return NetworkInterface.GetAllNetworkInterfaces(); }
+        catch (Exception) { return []; }
+    }
+
+    // Adapter gängiger VPN-Programme. Tailscale/ZeroTier sind bewusst nicht dabei: Sie blockieren das
+    // lokale Netz nicht.
+    private static readonly string[] VpnHints =
+    [
+        "nordlynx", "wireguard", "tap-windows", "openvpn", "protonvpn", "mullvad", "surfshark", "expressvpn",
+        "cyberghost", "windscribe", "private internet access", "hotspot shield", "pangp", "anyconnect",
+        "fortinet", "forticlient", "sonicwall", "globalprotect",
+    ];
+
+    /// <summary>Name des aktiven VPN-Adapters, falls eines verbunden ist. VPNs blockieren oft das lokale Netz.</summary>
+    public static string? ActiveVpnName()
+    {
+        foreach (NetworkInterface nic in SafeInterfaces())
+        {
+            try
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                string text = (nic.Name + " " + nic.Description).ToLowerInvariant();
+                if (text.Contains("tailscale") || text.Contains("zerotier")) continue;
+                if (VpnHints.Any(text.Contains)) return nic.Name;
+            }
+            catch (Exception)
+            {
+                // nächster Adapter
+            }
+        }
+        return null;
     }
 
     /// <summary>

@@ -21,7 +21,7 @@
     <string name="pin_unpaired">%1$s wurde zurückgesetzt. Bitte die neue PIN eingeben.</string>
     <string name="pin_wrong">Falsche PIN – bitte erneut versuchen.</string>
     <string name="pin_label">PIN</string>
-    <string name="msg_connect_failed">%1$s ist nicht erreichbar. Läuft PowerClick auf dem PC und sind beide Geräte im selben Netzwerk?</string>
+    <string name="msg_connect_failed">%1$s ist nicht erreichbar. Läuft PowerClick auf dem PC (z. B. nach einem Neustart)? Sind beide Geräte im selben WLAN? Ist am PC ein VPN aktiv? Das blockiert oft die Verbindung.</string>
     <string name="msg_blocked">Zu viele falsche PINs. Koppeln ist für ein paar Minuten gesperrt.</string>
     <string name="msg_identity_changed">Sicherheitswarnung: %1$s meldet sich mit einem anderen Schlüssel als beim Koppeln. Wurde PowerClick dort neu installiert oder ist es ein anderer PC, einfach neu koppeln. Sonst gibt sich womöglich jemand als dein PC aus.</string>
     <string name="msg_outdated">PowerClick auf %1$s ist veraltet. Bitte dort die aktuelle Version installieren.</string>
